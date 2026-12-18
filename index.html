@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171a22">
+  <title>BLOCKADE — Online</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="/">BLOCKADE<span>ONLINE</span></a>
+      <div class="top-note">A tiny game of big brain moves.</div>
+    </header>
+
+    <section id="lobby" class="panel lobby">
+      <div class="eyebrow">TWO PLAYER STRATEGY</div>
+      <h1>One step.<br><em>Ten walls.</em></h1>
+      <p class="intro">Race to the other side. Block your rival. Just don't trap them completely.</p>
+      <label for="playerName">YOUR NAME</label>
+      <input id="playerName" maxlength="16" placeholder="Player" autocomplete="nickname">
+      <div class="wallet"><span>YOUR COINS</span><strong id="coinBalance">100 🪙</strong></div>
+      <div class="shop-head"><b>ITEM SHOP</b><small>Unlock items permanently</small></div>
+      <div id="shopGrid" class="shop-grid"></div>
+      <div class="loadout-box">
+        <div class="shop-head"><b>YOUR LOADOUT</b><small id="loadoutCount">0 / 3 equipped</small></div>
+        <div id="loadoutGrid" class="loadout-grid"></div>
+      </div>
+      <button id="createBtn" class="primary">Create a room <span>↗</span></button>
+      <div class="or"><span>OR JOIN A FRIEND</span></div>
+      <div class="join-row">
+        <input id="roomCode" maxlength="8" placeholder="ROOM CODE" autocomplete="off">
+        <button id="joinBtn" class="secondary">Join</button>
+      </div>
+      <p id="lobbyError" class="error" aria-live="polite"></p>
+      <div class="rules-mini"><b>HOW TO PLAY</b><span>Move one square, or place a wall. First to the opposite edge wins.</span></div>
+    </section>
+
+    <section id="game" class="game hidden">
+      <div class="game-head panel">
+        <div><div class="eyebrow">PRIVATE ROOM</div><div class="room-line"><strong id="roomLabel">------</strong><button id="copyInvite" class="copy">Copy invite ↗</button></div></div>
+        <button id="leaveBtn" class="quiet">Leave</button>
+      </div>
+      <div class="players">
+        <div id="playerCard0" class="player-card"><span class="dot p0"></span><div><b id="player0Name">Player 1</b><small id="walls0">10 walls</small></div><span id="turn0" class="turn-tag">YOU</span></div>
+        <div id="playerCard1" class="player-card"><span class="dot p1"></span><div><b id="player1Name">Player 2</b><small id="walls1">10 walls</small></div><span id="turn1" class="turn-tag"></span></div>
+      </div>
+      <div class="board-wrap panel">
+        <div class="board-caption"><span>YOUR SIDE</span><span>OPPONENT'S SIDE</span></div>
+        <div id="board" class="board" role="grid" aria-label="Quoridor game board"></div>
+        <div class="board-legend"><span><i class="legend-pawn p0"></i> You</span><span><i class="legend-pawn p1"></i> Opponent</span><span><i class="legend-wall"></i> Wall</span></div>
+      </div>
+      <div class="loadout-ingame panel">
+        <div class="shop-head"><b>YOUR EQUIPPED ITEMS</b><small>Choose before the match</small></div>
+        <div id="gameLoadout" class="loadout-grid"></div>
+      </div>
+      <div class="controls panel">
+        <div class="status-row"><b id="status">Waiting for opponent…</b><span id="phase">MOVE</span></div>
+        <p id="hint">Choose a highlighted square to move, or select a wall direction.</p>
+        <div class="tool-row">
+          <button id="moveMode" class="tool active">↗ Move</button>
+          <button id="hMode" class="tool">━ Horizontal wall</button>
+          <button id="vMode" class="tool">┃ Vertical wall</button>
+        </div>
+        <div class="bottom-row"><button id="rematchBtn" class="secondary hidden">Play again</button><span id="toast" class="toast" aria-live="polite"></span></div>
+      </div>
+    </section>
+    <footer>BLOCKADE ONLINE <span>·</span> Built for friendly rivalries.</footer>
+  </main>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/game.js"></script>
+</body>
+</html>
