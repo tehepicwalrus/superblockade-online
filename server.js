@@ -1,4 +1,5 @@
 
+
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
@@ -10,7 +11,6 @@ const server = http.createServer(app);
 const io = new Server(server);
 const PORT = process.env.PORT || 3000;
 
-// Serve the website files from the main project folder.
 app.get("/", (_, res) => {
   res.sendFile(path.join(__dirname, "index.html"));
 });
@@ -92,18 +92,14 @@ function wallBlocks(a, b, walls) {
         Math.abs(a.r - b.r) === 1 &&
         a.r === w.r &&
         (a.c === w.c || a.c === w.c + 1)
-      ) {
-        return true;
-      }
+      ) return true;
     } else {
       if (
         a.r === b.r &&
         Math.abs(a.c - b.c) === 1 &&
         a.c === w.c &&
         (a.r === w.r || a.r === w.r + 1)
-      ) {
-        return true;
-      }
+      ) return true;
     }
   }
 
@@ -124,10 +120,7 @@ function hasPath(start, goalRow, walls) {
     if (p.r === goalRow) return true;
 
     for (const [dr, dc] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1]
+      [1, 0], [-1, 0], [0, 1], [0, -1]
     ]) {
       const n = { r: p.r + dr, c: p.c + dc };
       const key = `${n.r},${n.c}`;
@@ -148,10 +141,7 @@ function legalMoves(state, player) {
   const out = [];
 
   for (const [dr, dc] of [
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1]
+    [1, 0], [-1, 0], [0, 1], [0, -1]
   ]) {
     const n = { r: me.r + dr, c: me.c + dc };
 
@@ -167,18 +157,12 @@ function legalMoves(state, player) {
         out.push(jump);
       } else {
         for (const [sr, sc] of [
-          [0, 1],
-          [0, -1],
-          [1, 0],
-          [-1, 0]
+          [0, 1], [0, -1], [1, 0], [-1, 0]
         ]) {
-          const side = {
-            r: other.r + sr,
-            c: other.c + sc
-          };
+          const side = { r: other.r + sr, c: other.c + sc };
 
-          if ((sr === -dr && sc === -dc) ||
-              (sr === dr && sc === dc)) continue;
+          if (sr === dr && sc === dc) continue;
+          if (sr === -dr && sc === -dc) continue;
 
           if (edgeOpen(other, side, state.walls)) {
             out.push(side);
@@ -216,17 +200,13 @@ function validWall(state, wall) {
 
   for (const w of state.walls) {
     if (
-      o === "h" &&
-      w.o === "h" &&
-      w.r === r &&
-      Math.abs(w.c - c) === 1
+      o === "h" && w.o === "h" &&
+      w.r === r && Math.abs(w.c - c) === 1
     ) return false;
 
     if (
-      o === "v" &&
-      w.o === "v" &&
-      w.c === c &&
-      Math.abs(w.r - r) === 1
+      o === "v" && w.o === "v" &&
+      w.c === c && Math.abs(w.r - r) === 1
     ) return false;
   }
 
@@ -257,19 +237,36 @@ function errorTo(socket, message) {
 }
 
 function cleanName(name) {
-  const s = String(name || "")
+  return String(name || "")
     .trim()
     .replace(/[<>]/g, "")
-    .slice(0, 16);
+    .slice(0, 16) || "Player";
+}
 
-  return s || "Player";
+// Remove a socket from its previous room safely.
+function leaveCurrentRoom(socket) {
+  const code = socket.data.room;
+  const player = socket.data.player;
+
+  if (!code || player == null) return;
+
+  const room = rooms.get(code);
+
+  if (room && room.players[player]?.id === socket.id) {
+    room.players[player].connected = false;
+    emitRoom(room);
+  }
+
+  socket.leave(code);
+  delete socket.data.room;
+  delete socket.data.player;
 }
 
 io.on("connection", socket => {
+  console.log("CONNECTED:", socket.id);
 
   socket.on("profile:get", ({ id } = {}) => {
     const safeId = String(id || "").slice(0, 80);
-
     if (!safeId) return;
 
     socket.data.profileId = safeId;
@@ -281,18 +278,16 @@ io.on("connection", socket => {
   });
 
   socket.on("shop:buy", ({ id } = {}) => {
+    if (!socket.data.profileId) {
+      return errorTo(socket, "Your profile is still loading.");
+    }
+
     const p = getProfile(socket.data.profileId);
     const item = ITEM_CATALOG.find(x => x.id === id);
 
     if (!item) return errorTo(socket, "That item doesn't exist.");
-
-    if (p.owned.includes(id)) {
-      return errorTo(socket, "You already own that item!");
-    }
-
-    if (p.coins < item.price) {
-      return errorTo(socket, "Not enough coins yet.");
-    }
+    if (p.owned.includes(id)) return errorTo(socket, "You already own that item!");
+    if (p.coins < item.price) return errorTo(socket, "Not enough coins yet.");
 
     p.coins -= item.price;
     p.owned.push(id);
@@ -304,6 +299,10 @@ io.on("connection", socket => {
   });
 
   socket.on("loadout:set", ({ items } = {}) => {
+    if (!socket.data.profileId) {
+      return errorTo(socket, "Your profile is still loading.");
+    }
+
     const p = getProfile(socket.data.profileId);
 
     if (
@@ -324,8 +323,11 @@ io.on("connection", socket => {
   });
 
   socket.on("room:create", ({ name } = {}) => {
-    let code;
+    if (socket.data.room) {
+      return errorTo(socket, "You are already in a room. Leave it first.");
+    }
 
+    let code;
     do {
       code = roomCode();
     } while (rooms.has(code));
@@ -338,7 +340,7 @@ io.on("connection", socket => {
 
     room.players[0] = {
       id: socket.id,
-      profileId: socket.data.profileId,
+      profileId: socket.data.profileId || null,
       name: cleanName(name),
       connected: true
     };
@@ -349,11 +351,9 @@ io.on("connection", socket => {
     socket.data.room = code;
     socket.data.player = 0;
 
-    socket.emit("room:joined", {
-      code,
-      player: 0
-    });
+    console.log("ROOM CREATED:", code, "PLAYER:", socket.id);
 
+    socket.emit("room:joined", { code, player: 0 });
     emitRoom(room);
   });
 
@@ -362,6 +362,30 @@ io.on("connection", socket => {
       .toUpperCase()
       .replace(/[^A-Z0-9]/g, "")
       .slice(0, 8);
+
+    console.log(
+      "JOIN ATTEMPT:",
+      code,
+      "SOCKET:",
+      socket.id,
+      "ROOM FOUND:",
+      rooms.has(code)
+    );
+
+    if (socket.data.room) {
+      if (socket.data.room === code) {
+        const existing = rooms.get(code);
+        const player = socket.data.player;
+
+        if (existing?.players[player]?.id === socket.id) {
+          socket.emit("room:joined", { code, player });
+          emitRoom(existing);
+          return;
+        }
+      }
+
+      return errorTo(socket, "Leave your current room before joining another.");
+    }
 
     const room = rooms.get(code);
 
@@ -374,9 +398,11 @@ io.on("connection", socket => {
     );
 
     if (slot === -1) {
-      slot = room.players.findIndex(p =>
-        !p || !p.connected
-      );
+      slot = room.players.findIndex(p => !p);
+    }
+
+    if (slot === -1) {
+      slot = room.players.findIndex(p => !p.connected);
     }
 
     if (slot === -1) {
@@ -385,21 +411,18 @@ io.on("connection", socket => {
 
     room.players[slot] = {
       id: socket.id,
-      profileId: socket.data.profileId,
+      profileId: socket.data.profileId || null,
       name: cleanName(name),
       connected: true
     };
 
     socket.join(code);
-
     socket.data.room = code;
     socket.data.player = slot;
 
-    socket.emit("room:joined", {
-      code,
-      player: slot
-    });
+    console.log("PLAYER JOINED:", code, "SLOT:", slot);
 
+    socket.emit("room:joined", { code, player: slot });
     emitRoom(room);
   });
 
@@ -425,9 +448,7 @@ io.on("connection", socket => {
 
     if (!Number.isInteger(r) || !Number.isInteger(c)) return;
 
-    if (!legalMoves(s, player).some(p =>
-      p.r === r && p.c === c
-    )) {
+    if (!legalMoves(s, player).some(p => p.r === r && p.c === c)) {
       return errorTo(socket, "That square isn't a legal move.");
     }
 
@@ -445,14 +466,16 @@ io.on("connection", socket => {
         room.players.forEach((pl, i) => {
           if (!pl) return;
 
-          const profile = getProfile(pl.profileId);
+          const profile = pl.profileId
+            ? getProfile(pl.profileId)
+            : null;
+
+          if (!profile) return;
 
           profile.played += 1;
           profile.coins += i === player ? 50 : 15;
 
-          if (i === player) {
-            profile.wins += 1;
-          }
+          if (i === player) profile.wins += 1;
 
           const target = [...io.sockets.sockets.values()]
             .find(sock => sock.data.profileId === pl.profileId);
@@ -506,7 +529,6 @@ io.on("connection", socket => {
 
     s.walls.push({ ...wall, player });
     s.wallsLeft[player]--;
-
     s.lastAction = `${room.players[player].name} placed a wall.`;
     s.turn = 1 - player;
 
@@ -516,37 +538,39 @@ io.on("connection", socket => {
   socket.on("game:rematch", () => {
     const room = rooms.get(socket.data.room);
 
-    if (!room || !room.players[0] || !room.players[1]) {
-      return;
-    }
+    if (!room || !room.players[0] || !room.players[1]) return;
 
     room.state = freshState();
     emitRoom(room);
   });
 
   socket.on("disconnect", () => {
-    const room = rooms.get(socket.data.room);
-    const player = socket.data.player;
+    console.log("DISCONNECTED:", socket.id);
 
-    if (!room || player == null || !room.players[player]) {
-      return;
-    }
+    const code = socket.data.room;
+    const player = socket.data.player;
+    const room = rooms.get(code);
+
+    if (!room || player == null) return;
+
+    // Don't mark a replacement connection as disconnected.
+    if (room.players[player]?.id !== socket.id) return;
 
     room.players[player].connected = false;
     emitRoom(room);
 
     setTimeout(() => {
-      const current = rooms.get(room.code);
+      const current = rooms.get(code);
 
       if (
         current &&
         current.players.every(p => !p || !p.connected)
       ) {
-        rooms.delete(room.code);
+        rooms.delete(code);
+        console.log("ROOM EXPIRED:", code);
       }
     }, 10 * 60 * 1000);
   });
-
 });
 
 server.listen(PORT, () => {
